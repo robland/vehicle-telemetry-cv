@@ -1,17 +1,6 @@
-from dataclasses import dataclass
-
-import numpy as np
-
 from src.monitoring_taxi.vision.detection import PersonDetection
 import src.monitoring_taxi.vision.tracking_utils as utils
-
-
-@dataclass
-class Track:
-    track_id: int
-    detection: PersonDetection
-    frames_since_update: int = 0
-    embedding: np.ndarray | None = None
+from src.monitoring_taxi.vision.utils import Track
 
 
 class SimpleTracker:

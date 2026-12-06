@@ -1,6 +1,7 @@
 from unittest.mock import patch
 
 import numpy as np
+import pytest
 
 from src.monitoring_taxi.vision import tracking_utils
 from src.monitoring_taxi.vision.tracker import GlobalTrackerReID, PersonDetection
@@ -128,3 +129,40 @@ def test_filter_matches_rejected_pair_becomes_unmatched():
     assert unmatched_detections == [1]
 
 
+def make_track(track_id, embedding):
+    return Track(
+        track_id=track_id,
+        detection=make_detection(
+            embedding=(0.8, 0.6),
+        ),
+        embedding=embedding
+    )
+
+
+def test_cost_matrix_matches_association_components():
+    track = make_track(
+        track_id=1,
+        embedding=(1.0, 0.0),
+    )
+
+    detection = make_detection(
+        embedding=(0.8, 0.6),
+    )
+
+    matrix = tracking_utils.build_cost_matrix_with_embedding(
+        [track],
+        [detection],
+        alpha=0.5,
+        beta=0.5,
+    )
+
+    components = tracking_utils.calculate_association_components_with_embedding(
+        detection,
+        track,
+        alpha=0.5,
+        beta=0.5,
+    )
+
+    assert matrix[0][0] == pytest.approx(
+        components["combined_cost"]
+    )
