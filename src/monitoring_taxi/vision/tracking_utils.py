@@ -1,8 +1,77 @@
 import math
 
+import numpy as np
 from scipy.optimize import linear_sum_assignment
 
 from monitoring_taxi.vision.detection import PersonDetection
+from monitoring_taxi.vision.embedding import cosine_similarity
+from src.monitoring_taxi.vision.tracker import Track
+
+
+def calculate_embedding_distance(detection_embedding: np.ndarray, track_embedding: np.ndarray):
+    cosine_sim = cosine_similarity(
+        detection_embedding, track_embedding
+    )
+    return (1 - cosine_sim)/2
+
+
+def calculate_association_cost_with_embedding(detection_bbox: dict[str, float],
+                                              track_bbox: dict[str, float],
+                                              detection_embedding: np.ndarray,
+                                              track_embedding: np.ndarray,
+                                              alpha: float = 0.5,
+                                              beta: float = 0.5) -> float:
+    geometric_cost = calculate_association_cost(detection_bbox, track_bbox, alpha)
+    embedding_distance = calculate_embedding_distance(detection_embedding, track_embedding)
+
+    return beta * geometric_cost + (1-beta) * embedding_distance
+
+
+def calculate_association_components_with_embedding(detection: PersonDetection, track: Track,
+                                                    alpha: float = 0.5, beta: float = 0.5) -> dict[str, float]:
+    center_distance = calculate_center_distance(
+        detection.bbox,
+        track.detection.bbox
+    )
+
+    iou = calculate_iou(bbox1=detection.bbox, bbox2=track.detection.bbox)
+
+    geometric_cost = alpha * center_distance + (1 - alpha) * (1 - iou)
+
+    embedding_distance = calculate_embedding_distance(
+        detection_embedding=detection.embedding,
+        track_embedding=track.detection.embedding
+    )
+
+    cosine_similarity_value = 1 - 2 * embedding_distance
+
+    combined_cost = (
+        beta * geometric_cost + (1 - beta) * embedding_distance
+    )
+    return {
+        "center_distance": center_distance,
+        "iou": iou,
+        "geometric_cost": geometric_cost,
+        "embedding_distance": embedding_distance,
+        "cosine_similarity": cosine_similarity_value,
+        "combined_cost": combined_cost
+    }
+
+
+def build_cost_matrix_with_embedding(tracks: list, detections: list[PersonDetection],
+                                     alpha: float = 0.5, beta: float = 0.5) -> list[list[float]]:
+    return [
+        [
+            calculate_association_cost_with_embedding(
+                detection_bbox=detection.bbox,
+                track_bbox=track.detection.bbox,
+                detection_embedding=detection.embedding,
+                track_embedding=track.detection.embedding,
+                alpha=alpha,
+                beta=beta
+            ) for detection in detections
+        ] for track in tracks
+    ]
 
 
 def calculate_iou(bbox1: dict[str, float], bbox2: dict[str, float]) -> float:

@@ -5,12 +5,22 @@ import time
 from monitoring_taxi.vision.metrics import PipelineMetrics
 from monitoring_taxi.vision.preprocessing import letterbox
 from monitoring_taxi.vision.detector import PersonDetector
-from monitoring_taxi.vision.tracker import SimpleTracker
+from monitoring_taxi.vision.tracker import SimpleTracker, GlobalTracker, GlobalTrackerReID
+
+from monitoring_taxi.vision.bbox import denormalize_bbox
+from monitoring_taxi.vision.embedding import PersonEmbedder
+
+from monitoring_taxi.vision.embedding import OSNetEmbedder
 
 
 class VisionPipeline:
-    def __init__(self, detector: PersonDetector, tracker: SimpleTracker, target_size: tuple[int, int] = (640, 640), frame_skip: int = 0):
+    def __init__(self, detector: PersonDetector,
+                 tracker: SimpleTracker | GlobalTracker | GlobalTrackerReID,
+                 embedder: PersonEmbedder | OSNetEmbedder | None = None,
+                 target_size: tuple[int, int] = (640, 640),
+                 frame_skip: int = 0):
         self.detector = detector
+        self.embedder = embedder
         self.tracker = tracker
         self.target_size = target_size
 
@@ -54,7 +64,6 @@ class VisionPipeline:
 
                 frame_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
                 frame_image = Image.fromarray(frame_rgb)
-
                 padded_img, transform = letterbox(
                     frame_image,
                     target_width=self.target_size[0],
@@ -75,6 +84,24 @@ class VisionPipeline:
                 # -------------------------
                 start_postprocessing = time.perf_counter()
                 persons = self.detector.postprocess(results, transform)
+
+                if self.embedder is not None:
+                    for person in persons:
+                        bbox = denormalize_bbox(
+                            person.bbox,
+                            frame_rgb.shape[1],
+                            frame_rgb.shape[0]
+                        )
+                        bbox_pixels = [
+                            int(bbox["x_min"]),
+                            int(bbox["y_min"]),
+                            int(bbox["x_max"]),
+                            int(bbox["y_max"]),
+                        ]
+                        person.embedding = self.embedder.compute(
+                            frame_rgb,
+                            bbox_pixels
+                        )
 
                 tracks = self.tracker.update(persons)
 
@@ -113,6 +140,7 @@ if __name__ == "__main__":
         confidence_threshold=0.5,
         device="cpu"
     )
+    embedder = OSNetEmbedder()
 
     for s in skip:
         pipeline = VisionPipeline(

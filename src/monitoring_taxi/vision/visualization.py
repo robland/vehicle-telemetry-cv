@@ -11,6 +11,9 @@ from monitoring_taxi.vision.detector import PersonDetector
 
 from monitoring_taxi.vision.metrics import PipelineMetrics
 
+from monitoring_taxi.vision.embedding import OSNetEmbedder
+from monitoring_taxi.vision.tracker import GlobalTracker, GlobalTrackerReID
+
 
 def draw_tracks(frame_index: int, frame: np.ndarray, tracks: list[Track]) -> np.ndarray:
     annotated_frame = frame.copy()
@@ -111,7 +114,15 @@ def generate_tracking_video(source: str, output: str, pipeline: VisionPipeline, 
         if tracking_file is not None:
             record = {
                 "frame_index": frame_index,
-                "detections": [asdict(person) for person in persons],
+                "detections": [
+                    {
+                        "class_id": person.class_id,
+                        "class_name": person.class_name,
+                        "confidence": person.confidence,
+                        "bbox": person.bbox,
+                        "embedding": person.embedding.tolist()
+
+                    } for person in persons],
                 "tracks": [
                     {
                         "track_id": track.track_id,
@@ -139,9 +150,9 @@ def generate_tracking_video(source: str, output: str, pipeline: VisionPipeline, 
             tracking_file.close()
 
 
-if __name__ == "__main__":
+def generate_tracking_video_for_v1():
     source = "data/videos/taxi_v0.mp4"
-    output = "data/videos/annotated_taxi_v0.mp4"
+    output = "data/videos/annotated_taxi_v1.mp4"
 
     detector = PersonDetector(
         model=YOLO("yolo11n.pt"),
@@ -158,3 +169,51 @@ if __name__ == "__main__":
 
     metrics = generate_tracking_video(source, output, pipeline)
     print(metrics)
+
+
+def generate_tracking_video_for_v2():
+    source = "data/videos/taxi_v0.mp4"
+    output = "data/videos/annotated_taxi_v2.mp4"
+
+    detector = PersonDetector(
+        model=YOLO("yolo11n.pt"),
+        confidence_threshold=0.5,
+        device="cpu"
+    )
+    tracker = GlobalTracker()
+    pipeline = VisionPipeline(
+        detector=detector,
+        tracker=tracker,
+        target_size=(640, 640),
+        frame_skip=0
+    )
+
+    metrics = generate_tracking_video(source, output, pipeline)
+    print(metrics)
+
+
+def generate_tracking_video_for_v3():
+    source = "data/videos/taxi_v0.mp4"
+    output = "data/videos/annotated_taxi_v3.mp4"
+
+    detector = PersonDetector(
+        model=YOLO("yolo11n.pt"),
+        confidence_threshold=0.5,
+        device="cpu"
+    )
+    embedder = OSNetEmbedder()
+    tracker = GlobalTrackerReID()
+    pipeline = VisionPipeline(
+        detector=detector,
+        embedder=embedder,
+        tracker=tracker,
+        target_size=(640, 640),
+        frame_skip=0
+    )
+
+    metrics = generate_tracking_video(source, output, pipeline)
+    print(metrics)
+
+
+if __name__ == "__main__":
+    generate_tracking_video_for_v3()

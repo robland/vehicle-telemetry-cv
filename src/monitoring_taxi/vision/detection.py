@@ -1,5 +1,7 @@
 from dataclasses import dataclass
 
+import numpy as np
+
 
 @dataclass
 class PersonDetection:
@@ -7,6 +9,7 @@ class PersonDetection:
     class_name: str
     confidence: float
     bbox: dict[str, float]
+    embedding: np.ndarray | None = None
 
     def __post_init__(self):
         if not isinstance(self.class_id, int):

@@ -8,7 +8,7 @@ from monitoring_taxi.vision.detection import PersonDetection
 from monitoring_taxi.vision.visualization import draw_tracks
 from monitoring_taxi.vision.tracker import Track
 
-from vision.test_pipeline import FakeVideoCapture
+from tests.vision.test_pipeline import FakeVideoCapture
 
 from monitoring_taxi.vision.visualization import generate_tracking_video
 

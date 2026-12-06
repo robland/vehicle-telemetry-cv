@@ -1,5 +1,5 @@
 from monitoring_taxi.vision.tracker import GlobalTracker
-from vision.test_tracking_association import make_detection
+from tests.vision.test_tracking_association import make_detection
 
 
 def test_global_tracker_creates_tracks():

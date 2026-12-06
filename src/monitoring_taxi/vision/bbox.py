@@ -64,3 +64,21 @@ def normalize_bbox(bbox: dict, image_width: int, image_height: int) -> dict:
         "y_max": bbox["y_max"] / image_height,
     }
 
+
+def denormalize_bbox(bbox: dict, image_width: int, image_height: int) -> dict:
+    denormalized_bbox = {
+        "x_min": bbox["x_min"] * image_width,
+        "y_min": bbox["y_min"] * image_height,
+        "x_max": bbox["x_max"] * image_width,
+        "y_max": bbox["y_max"] * image_height,
+    }
+    for k, v in denormalized_bbox.items():
+        vmax = image_width if k.startswith("x") else image_height
+        # if v < 0:
+        #    results[k] = 0
+        # if v > vmax:
+        #    results[k] = vmax
+        denormalized_bbox[k] = max(0, min(v, vmax))
+    check_bbox(denormalized_bbox, image_width, image_height)
+    return denormalized_bbox
+

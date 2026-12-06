@@ -1,3 +1,4 @@
+import numpy as np
 import pytest
 
 from monitoring_taxi.vision.tracking_utils import (calculate_iou,
@@ -8,8 +9,11 @@ from monitoring_taxi.vision.tracking_utils import (calculate_iou,
                                                    hungarian_assignment,
                                                    filter_matches)
 
-from vision.test_tracking_association import make_detection
+from tests.vision.test_tracking_association import make_detection
 from monitoring_taxi.vision.tracker import Track
+from monitoring_taxi.vision.tracking_utils import calculate_embedding_distance
+
+from src.monitoring_taxi.vision.tracking_utils import calculate_association_cost_with_embedding
 
 
 def test_iou_identical_boxes():
@@ -408,4 +412,56 @@ def test_filter_matches_with_missing_detection():
 
     assert unmatched_tracks == [2]
     assert unmatched_detections == []
+
+
+def test_calculate_embedding_distance_same_person():
+    embedding = np.array([1.0, 0.0], dtype=np.float32)
+
+    detection = embedding
+    track = embedding
+
+    distance = calculate_embedding_distance(
+        detection,
+        track
+    )
+
+    assert np.isclose(distance, 0.0)
+
+
+def test_calculate_embedding_distance_orthogonal():
+    detection = np.array([1.0, 0.0], dtype=np.float32)
+    track = np.array([0.0, 1.0], dtype=np.float32)
+
+    distance = calculate_embedding_distance(
+        detection,
+        track
+    )
+
+    assert np.isclose(distance, 0.5)
+
+
+def test_calculate_association_cost_with_embedding():
+    detection = make_detection(**{
+        "x_min": 0.1,
+        "y_min": 0.1,
+        "x_max": 0.3,
+        "y_max": 0.3
+    })
+    detection.embedding = np.array([1.0, 0.0], dtype=np.float32)
+    track = Track(
+        track_id=1,
+        detection=detection
+    )
+
+    cost = calculate_association_cost_with_embedding(
+        detection.bbox,
+        track.detection.bbox,
+        detection.embedding,
+        track.detection.embedding,
+        alpha=0.5,
+        beta=0.5,
+    )
+
+    assert np.isclose(cost, 0.0)
+
 

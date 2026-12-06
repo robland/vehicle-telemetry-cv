@@ -6,17 +6,21 @@ import numpy as np
 from monitoring_taxi.vision.embedding import cosine_similarity, OSNetEmbedder
 
 
-def evaluate_embedding(source: str, track_file_name: str) -> dict:
+def evaluate_embedding(source: str, track_file_name: str, frame_skip: int = 1) -> dict:
     """We want to evaluate OSNet with truth ground images.
 
     Args:
         source: pathname video as a string
         track_file_name: pathname jsonl track file as string
+        frame_skip: the number of frames to be skipped before the next processing
     Returns:
-        None
+        Dict[same_person, different_person] containing lists of similarity for same_person and different_person
     """
-    start_frame, end_frame = (2031, 2538)
 
+    if frame_skip <= 0:
+        raise ValueError("Expected frame_skip > 0.")
+    start_frame, end_frame = (2031, 2538)
+    frames_for_processing = list(range(start_frame, end_frame + 1, frame_skip))
     cap = cv2.VideoCapture(source)
     embedder = OSNetEmbedder()
 
@@ -39,7 +43,7 @@ def evaluate_embedding(source: str, track_file_name: str) -> dict:
                 if not ret:
                     break
 
-                if not start_frame <= data["frame_index"] < end_frame:
+                if not data["frame_index"] in frames_for_processing:
                     continue
 
                 frame_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
@@ -49,7 +53,6 @@ def evaluate_embedding(source: str, track_file_name: str) -> dict:
                 new_embeddings = {}
 
                 for track in tracks:
-
                     track_id = track["track_id"]
                     bbox = track["bbox"]
 
@@ -133,7 +136,6 @@ def evaluate_thresholds(
         same_person: list[float],
         different_person: list[float],
 ) -> list[dict]:
-
     thresholds = np.arange(0.50, 0.951, 0.01)
 
     return [
@@ -162,26 +164,17 @@ if __name__ == "__main__":
     args = parser.parse_args()
 
     print(f"Analyze file : {args.file} from Video {args.source}")
+    frame_skip = [1, 5, 10, 20, 50]
 
-    results = evaluate_embedding(args.source, args.file)
+    for skip in frame_skip:
+        print(f"========================================== for gap = {skip} ==========================================")
+        results = evaluate_embedding(args.source, args.file, frame_skip=skip)
+        print(pd.DataFrame(results['same_person']).describe())
+        print(pd.DataFrame(results['different_person']).describe())
 
-    print(pd.DataFrame(results['same_person']).describe())
-    print(pd.DataFrame(results['different_person']).describe())
+        results = evaluate_thresholds(results['same_person'], results['different_person'])
+        pd_results = pd.DataFrame(results)
 
-    results = evaluate_thresholds(results['same_person'], results['different_person'])
-    pd_results = pd.DataFrame(results)
-
-    print("Statistique Descriptive")
-    print(pd_results)
-
-
-
-
-
-
-
-
-
-
-
-
+        print("Statistique Descriptive")
+        print(pd_results)
+        print(f"======================================================================================================")

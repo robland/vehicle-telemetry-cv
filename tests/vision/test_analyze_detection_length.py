@@ -1,6 +1,6 @@
 import pytest
 
-from monitoring_taxi.analyze_utils import calculate_length_loss
+from monitoring_taxi.vision.analyze_utils import calculate_length_loss
 
 
 def test_calculate_loss_detection():

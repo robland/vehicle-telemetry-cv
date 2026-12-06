@@ -2,12 +2,12 @@ import pytest
 import cv2
 
 
-from vision.test_pipeline import FakeVideoCapture, FakeDetector
+from tests.vision.test_pipeline import FakeVideoCapture, FakeDetector
 
 from monitoring_taxi.vision.benchmark import benchmark_frame_skip
 from monitoring_taxi.vision.pipeline import VisionPipeline
 
-from vision.test_pipeline import FakeTracker
+from tests.vision.test_pipeline import FakeTracker
 
 
 def test_benchmark_valid_frame_skip(monkeypatch):
